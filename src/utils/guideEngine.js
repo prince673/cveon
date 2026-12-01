@@ -148,7 +148,8 @@ function classifyByCWE(cwes) {
   for (const cwe of cwes) {
     if (CWE_MAP[cwe]) {
       results.push({ key: CWE_MAP[cwe], confidence: 85, source: 'cwe' })
-      evidence.push(`CWE mapping: ${cwe} → ${CWE_DESCRIPTIONS[cwe] || cwe}`)
+      const label = CWE_DESCRIPTIONS[cwe]
+      evidence.push(label ? `CWE mapping: ${cwe} → ${label}` : `CWE mapping: ${cwe}`)
     }
   }
   return { results, evidence }
@@ -267,7 +268,6 @@ export function classifyVulnerability(cveData) {
   if (primary) {
     const sourceCount = primary.sources.length
     overallConfidence = Math.min(99, primary.totalConfidence + (sourceCount - 1) * 10)
-    if (kwClass.results.length === 0 && cweClass.results.length === 0) overallConfidence = 20
     if (cweClass.results.length > 0 && kwClass.results.length > 0) overallConfidence = Math.min(99, overallConfidence + 10)
   }
 
@@ -304,10 +304,13 @@ export function buildGuide(cveData) {
   resources.push(`https://packetstormsecurity.com/search/?q=${cveData.cve_id}`)
   resources.push(`https://github.com/search?q=${cveData.cve_id}`)
 
-  // ── Real CVE-specific enrichment from the live data ──
+  // References may arrive as plain strings (NVD) or {url} objects (CIRCL).
+  // Normalize once so filtering, related-CVE scanning and the UI all see strings.
   const cveId = cveData.cve_id
   const exploits = cveData.exploits || []
-  const references = cveData.references || []
+  const references = (cveData.references || [])
+    .map(r => (typeof r === 'string' ? r : (r?.url || '')))
+    .filter(Boolean)
   const products = cveData.products || []
   const kev = cveData.kev || null
 
@@ -330,11 +333,11 @@ export function buildGuide(cveData) {
 
   // Real exploit repos → deep "Exploitation" tab entries per PoC
   const exploitSteps = exploits.map((x, i) => ({
-    t: `PoC #${i + 1}: ${x.name || x.url.split('/').pop()}`,
+    t: `PoC #${i + 1}: ${x.name || (x.url || '').split('/').pop() || 'unnamed PoC'}`,
     b: `Public proof-of-concept. Inspect the code and adapt it to the target. ${x.stars ? `(${x.stars} GitHub stars = widely validated.)` : ''}`,
-    cmd: `git clone ${x.url}`,
+    cmd: x.url ? `git clone ${x.url}` : null,
     link: x.url,
-  }))
+  })).filter(s => s.cmd || s.link)
   // If no real PoCs, fall back to the generic template exploit steps
   const exploit = exploitSteps.length ? exploitSteps : template.exploit
 
@@ -342,10 +345,15 @@ export function buildGuide(cveData) {
   const advisoryRefs = references
     .filter(r => /advisory|security|patch|bulletin|github|kb\.|cisa|github\.com/i.test(r))
     .slice(0, 8)
-  const detectSteps = (template.detect || []).map(s => ({
-    ...s,
-    b: `${s.b} Verify the target is running an affected product (${targetHint}) and version per the CVE records below.`,
-  }))
+  const detectSteps = (template.detect || []).map(s => ({ ...s }))
+  // One clear product/version check up front instead of repeating the same
+  // sentence on every step (and never with a raw placeholder like [TARGET_URL]).
+  if (products.length) {
+    detectSteps.unshift({
+      t: 'Confirm the affected product and version',
+      b: `Before testing, verify the target actually runs an affected product/version — e.g. ${products[0].split(':').filter(Boolean).join(' ')} (full CPE list in the CVE record). Patched versions make every check below harmless noise.`,
+    })
+  }
   if (advisoryRefs.length) {
     detectSteps.unshift({
       t: `Read the official advisory for ${cveId}`,
