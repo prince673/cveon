@@ -214,24 +214,44 @@ export async function getKevCount({ refresh = false } = {}) {
  * The N most recently published CVEs from NVD (last 60 days, newest first).
  * Shared by the notification bell and the home "latest intelligence" strip.
  * Throws on failure so callers can render their own error states.
+ *
+ * NVD API 2.0 notes (verified against the live API):
+ *  - there is no sortBy/sortOrder parameter (those were API 1.0); unknown
+ *    params make the whole request 404, so results are sorted client-side
+ *  - pubStartDate/pubEndDate must BOTH be present, in full ISO-8601 UTC
+ *    (yyyy-MM-ddTHH:mm:ss.sss); a bare date or a missing end date also 404s
+ *  - results come back oldest-first, so a wide window would bury the newest
+ *    CVEs beyond the page size — we pull a narrow window that fits one page
+ *    (~1-2k CVEs/day) and halve it if the page ever comes back truncated
  */
 export async function fetchLatestCves(limit = 8) {
-  const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .split('T')[0]
-  const url =
-    'https://services.nvd.nist.gov/rest/json/cves/2.0?' +
-    new URLSearchParams({
-      resultsPerPage: String(limit),
-      startIndex: '0',
-      sortBy: 'pubDate',
-      sortOrder: 'desc',
-      pubStartDate: sixtyDaysAgo,
-    })
-  const resp = await fetchWithRetry(url, { headers: { Accept: 'application/json' } })
-  if (!resp.ok) throw new Error('NVD feed unavailable')
-  const data = await resp.json()
-  return (data.vulnerabilities || []).map(v => {
+  const fmt = d => d.toISOString().replace(/\.\d{3}Z$/, '.000')
+
+  const fetchWindow = async hours => {
+    const url =
+      'https://services.nvd.nist.gov/rest/json/cves/2.0?' +
+      new URLSearchParams({
+        resultsPerPage: '2000',
+        startIndex: '0',
+        pubStartDate: fmt(new Date(Date.now() - hours * 60 * 60 * 1000)),
+        pubEndDate: fmt(new Date()),
+      })
+    const resp = await fetchWithRetry(url, { headers: { Accept: 'application/json' } })
+    if (!resp.ok) throw new Error('NVD feed unavailable')
+    return resp.json()
+  }
+
+  let data = await fetchWindow(24)
+  for (const hours of [12, 6, 3]) {
+    if ((data.totalResults || 0) <= (data.vulnerabilities || []).length) break
+    data = await fetchWindow(hours)
+  }
+  if ((data.vulnerabilities || []).length === 0) {
+    // Unusually quiet window (rare) — widen and take what fits.
+    data = await fetchWindow(72)
+  }
+
+  const rows = (data.vulnerabilities || []).map(v => {
     const cve = v.cve || {}
     const desc =
       (cve.descriptions || []).find(d => d.lang === 'en')?.value || 'No description.'
@@ -249,6 +269,9 @@ export async function fetchLatestCves(limit = 8) {
       severity: cvss?.cvssData?.baseSeverity || null,
     }
   })
+  // Newest first, then keep only what the caller asked for.
+  rows.sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')))
+  return rows.slice(0, limit)
 }
 
 /**
