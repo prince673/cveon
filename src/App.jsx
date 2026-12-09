@@ -11,6 +11,7 @@ import ExploitabilityCard   from './components/ExploitabilityCard'
 import BranchedMenu         from './components/BranchedMenu'
 import CommandPalette       from './components/CommandPalette'
 import LatestIntel          from './components/LatestIntel'
+import SiteBackground       from './components/SiteBackground'
 import { lookupCVE, describeApiError } from './services/api'
 import { getRecents, getPins, subscribeMemory, addRecent, clearPins } from './utils/sessionMemory'
 import { isValidCveId } from './utils/cveFormat'
@@ -34,7 +35,6 @@ const VIEWS = {
 /* URL hash is the single source of truth for navigation. It keeps results
  * deep-linkable and shareable (#/cve/CVE-YYYY-NNNNN) with zero dependencies
  * and without persisting anything. */
-const CVE_ID_PATTERN = /^CVE-\d{4}-\d{4,}$/
 
 function parseRoute(hash) {
   const clean = (hash || '').replace(/^#\/?/, '').split('?')[0]
@@ -50,7 +50,7 @@ function parseRoute(hash) {
       cveId = null
     }
   }
-  if (head === 'cve' && CVE_ID_PATTERN.test(cveId)) {
+  if (head === 'cve' && isValidCveId(cveId)) {
     return { view: VIEWS.RESULTS, cveId }
   }
   return { view: VIEWS.HOME }
@@ -80,6 +80,9 @@ export default function App() {
   // The cve_id the current (or most recent) search belongs to; the route
   // effect uses it to avoid re-fetching when navigation revisits a result.
   const searchedIdRef = useRef(null)
+  // History length at boot: back() is only safe once *this* page pushed an
+  // entry. A deep link opened from another site must go home, not leave CVEon.
+  const historyBaseRef = useRef(window.history.length)
 
   useEffect(() => subscribeMemory(setMemory), [])
 
@@ -150,7 +153,7 @@ export default function App() {
   }
 
   function handleBack() {
-    if (window.history.length > 1) window.history.back()
+    if (window.history.length > historyBaseRef.current) window.history.back()
     else window.location.hash = '#/'
   }
 
@@ -245,13 +248,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen text-gray-200 flex flex-col">
-      {/* Animated backdrop: aurora glows + HUD grid (pure CSS, no scripts) */}
-      <div className="bg-scene" aria-hidden="true">
-        <div className="aurora aurora-1" />
-        <div className="aurora aurora-2" />
-        <div className="aurora aurora-3" />
-        <div className="grid-overlay" />
-      </div>
+      {/* Whole-site background: WebGPU waves with a CSS fallback that always paints */}
+      <SiteBackground theme={theme} />
 
       <DisclaimerModal />
       <Header
@@ -280,7 +278,7 @@ export default function App() {
             <>
               <div className="flex gap-6 items-start">
                 {/* Sidebar collapses on mobile — the header nav covers it */}
-                <div className="hidden md:block shrink-0">
+                <div className="hidden md:block shrink-0 card-flat !p-3">
                   <BranchedMenu
                     items={[
                       {
@@ -307,21 +305,22 @@ export default function App() {
                       if (value === 'home' || value === 'batch' || value === 'compare' || value === 'kev') {
                         handleNavigate(value);
                       } else if (value === 'nvd') {
-                        window.open('https://nvd.nist.gov/', '_blank');
+                        window.open('https://nvd.nist.gov/', '_blank', 'noopener,noreferrer');
                       } else if (value === 'mitre') {
-                        window.open('https://attack.mitre.org/', '_blank');
+                        window.open('https://attack.mitre.org/', '_blank', 'noopener,noreferrer');
                       } else if (value === 'cisa') {
-                        window.open('https://www.cisa.gov/known-exploited-vulnerabilities-catalog', '_blank');
+                        window.open('https://www.cisa.gov/known-exploited-vulnerabilities-catalog', '_blank', 'noopener,noreferrer');
                       }
                     }}
                     color={theme === 'light' ? '#1f2328' : '#c9d1d9'}
-                    accentColor="#58a6ff"
+                    accentColor={theme === 'light' ? '#0969da' : '#58a6ff'}
                     lineColor={theme === 'light' ? '#d0d7de' : '#30363d'}
-                    width={220}
+                    width={216}
+                    rowHeight={40}
                   />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <InputForm onSubmit={handleSearch} loading={loading} />
+                  <InputForm onSubmit={handleSearch} loading={loading} theme={theme} />
 
                   {/* Session watchlist + recent searches — RAM only, gone on reload */}
                   {(memory.pins.length > 0 || memory.recents.length > 0) && (

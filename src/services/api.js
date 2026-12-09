@@ -1,4 +1,5 @@
 import { calculateRiskAssessment } from '../utils/riskEngine'
+import { severityLabel } from '../utils/formatters'
 
 // In-memory cache for CISA KEV catalog to avoid refetching on every search.
 // Volatile by design: it lives only in RAM for the current page load — nothing
@@ -114,15 +115,6 @@ export async function runWithConcurrency(items, limit, worker) {
   return results
 }
 
-function getSeverityFromCvss(score) {
-  if (score === null || score === undefined) return 'Unknown'
-  const s = parseFloat(score)
-  if (s >= 9.0) return 'Critical'
-  if (s >= 7.0) return 'High'
-  if (s >= 4.0) return 'Medium'
-  return 'Low'
-}
-
 function parseDate(dateStr) {
   if (!dateStr) return null
   const d = new Date(dateStr)
@@ -224,6 +216,25 @@ export async function getKevCount({ refresh = false } = {}) {
  *    CVEs beyond the page size — we pull a narrow window that fits one page
  *    (~1-2k CVEs/day) and halve it if the page ever comes back truncated
  */
+function mapNvdVulnerability(v) {
+  const cve = v.cve || {}
+  const desc =
+    (cve.descriptions || []).find(d => d.lang === 'en')?.value || 'No description.'
+  const metrics = cve.metrics || {}
+  const cvss =
+    metrics.cvssMetricV31?.[0] ||
+    metrics.cvssMetricV40?.[0] ||
+    metrics.cvssMetricV30?.[0] ||
+    null
+  return {
+    id: cve.id,
+    description: desc,
+    published: cve.published,
+    score: cvss?.cvssData?.baseScore ?? null,
+    severity: cvss?.cvssData?.baseSeverity || null,
+  }
+}
+
 export async function fetchLatestCves(limit = 8) {
   const fmt = d => d.toISOString().replace(/\.\d{3}Z$/, '.000')
 
@@ -251,27 +262,36 @@ export async function fetchLatestCves(limit = 8) {
     data = await fetchWindow(72)
   }
 
-  const rows = (data.vulnerabilities || []).map(v => {
-    const cve = v.cve || {}
-    const desc =
-      (cve.descriptions || []).find(d => d.lang === 'en')?.value || 'No description.'
-    const metrics = cve.metrics || {}
-    const cvss =
-      metrics.cvssMetricV31?.[0] ||
-      metrics.cvssMetricV40?.[0] ||
-      metrics.cvssMetricV30?.[0] ||
-      null
-    return {
-      id: cve.id,
-      description: desc,
-      published: cve.published,
-      score: cvss?.cvssData?.baseScore ?? null,
-      severity: cvss?.cvssData?.baseSeverity || null,
-    }
-  })
+  const rows = (data.vulnerabilities || []).map(mapNvdVulnerability)
   // Newest first, then keep only what the caller asked for.
   rows.sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')))
   return rows.slice(0, limit)
+}
+
+/**
+ * Compact newest-CVE feed for the header bell: only `limit` rows are pulled
+ * (unlike fetchLatestCves, which needs a whole day window for the home strip).
+ */
+export async function fetchNewestCves(limit = 8, days = 60) {
+  const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .split('T')[0]
+  const url =
+    'https://services.nvd.nist.gov/rest/json/cves/2.0?' +
+    new URLSearchParams({
+      resultsPerPage: String(limit),
+      startIndex: '0',
+      sortBy: 'pubDate',
+      sortOrder: 'desc',
+      pubStartDate: start,
+    })
+  const resp = await fetchWithRetry(url, { headers: { Accept: 'application/json' } })
+  if (!resp.ok) throw new Error('NVD feed unavailable')
+  const data = await resp.json()
+  return (data.vulnerabilities || [])
+    .map(mapNvdVulnerability)
+    .sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')))
+    .slice(0, limit)
 }
 
 /**
@@ -393,6 +413,52 @@ async function fetchCveRaw(cveId) {
   throw new ApiError('not_found', `Vulnerability ${cveId} could not be retrieved from public intelligence feeds.`)
 }
 
+/**
+ * Flatten NVD `configurations[].nodes[].cpeMatch[]` into affected component
+ * records with their version ranges. Detection verification uses these ranges
+ * to decide whether a version check is meaningful for a given CVE.
+ *
+ * @param {Array} configurations - NVD configurations array
+ * @returns {Array<{part: string, vendor: string, product: string, version: string|null, vulnerable: boolean, range: {from: string|null, fromExclusive: string|null, to: string|null, toExclusive: string|null}}>}
+ */
+export function parseCpeAffected(configurations) {
+  const out = []
+  const seen = new Set()
+
+  for (const config of configurations || []) {
+    for (const node of config.nodes || []) {
+      for (const match of node.cpeMatch || []) {
+        const criteria = match.criteria || match.cpe23Uri || ''
+        const parts = criteria.split(':')
+        if (parts.length < 6 || !parts[3] || !parts[4]) continue
+
+        const record = {
+          part: parts[2] || '',
+          vendor: parts[3].toLowerCase(),
+          product: parts[4].toLowerCase(),
+          version:
+            parts[5] && parts[5] !== '*' && parts[5] !== '-' ? parts[5] : null,
+          vulnerable: match.vulnerable !== false,
+          range: {
+            from: match.versionStartIncluding || null,
+            fromExclusive: match.versionStartExcluding || null,
+            to: match.versionEndIncluding || null,
+            toExclusive: match.versionEndExcluding || null,
+          },
+        }
+
+        const key = JSON.stringify(record)
+        if (!seen.has(key)) {
+          seen.add(key)
+          out.push(record)
+        }
+      }
+    }
+  }
+
+  return out
+}
+
 function normalizeNvd(data) {
   const descriptions = data.descriptions || []
   const descObj = descriptions.find(d => d.lang === 'en') || descriptions[0] || {}
@@ -417,7 +483,7 @@ function normalizeNvd(data) {
       cvss_scores.push({
         version: ver,
         score: score !== null ? parseFloat(score) : null,
-        severity: entry.baseSeverity || getSeverityFromCvss(score),
+        severity: entry.baseSeverity || severityLabel(score),
         vector_string: cd.vectorString || entry.vectorString || null,
         attack_vector: cd.attackVector || null,
         attack_complexity: cd.attackComplexity || null,
@@ -454,6 +520,7 @@ function normalizeNvd(data) {
   }
 
   const references = (data.references || []).map(r => r.url).filter(Boolean)
+  const affected = parseCpeAffected(data.configurations)
 
   return {
     description,
@@ -462,6 +529,7 @@ function normalizeNvd(data) {
     cvss_scores,
     cwes: [...new Set(cwes)],
     products: [...new Set(products)],
+    affected,
     references: [...new Set(references)],
   }
 }
@@ -484,7 +552,7 @@ function normalizeCircl(data) {
     cvss_scores.push({
       version: '3.1',
       score: isNaN(s) ? null : s,
-      severity: getSeverityFromCvss(s),
+      severity: severityLabel(s),
       vector_string: data['cvss3-vector'] || cvssData.vector || null,
       attack_vector: null,
       attack_complexity: null,
@@ -502,7 +570,7 @@ function normalizeCircl(data) {
     cvss_scores.push({
       version: '2.0',
       score: isNaN(s) ? null : s,
-      severity: getSeverityFromCvss(s),
+      severity: severityLabel(s),
       vector_string: null,
       attack_vector: null,
       attack_complexity: null,
@@ -527,6 +595,10 @@ function normalizeCircl(data) {
 
   const products = Array.isArray(data.vulnerable_product_list) ? data.vulnerable_product_list : []
   const references = Array.isArray(data.references) ? data.references : []
+  // CIRCL exposes CPEs as a flat list, without version ranges.
+  const affected = parseCpeAffected([
+    { nodes: [{ cpeMatch: products.map(criteria => ({ criteria })) }] },
+  ])
 
   return {
     description,
@@ -535,6 +607,7 @@ function normalizeCircl(data) {
     cvss_scores,
     cwes: [...new Set(cwes)],
     products: [...new Set(products)],
+    affected,
     references: [...new Set(references)],
   }
 }
@@ -575,6 +648,7 @@ export async function lookupCVE(cveId) {
     modified_date: rawCve.modified_date,
     cwes: rawCve.cwes,
     products: rawCve.products,
+    affected: rawCve.affected || [],
     references: rawCve.references,
     cvss_scores: rawCve.cvss_scores,
     best_cvss,

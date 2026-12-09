@@ -65,10 +65,11 @@
   padding: 9px 0;
   border: 0;
   background: none;
-  color: var(--bm-muted);
+  color: color-mix(in srgb, var(--bm-ink) 82%, transparent);
   font: inherit;
   font-size: calc(var(--bm-font) + 1px);
-  font-weight: 500;
+  font-weight: 700;
+  letter-spacing: -0.005em;
   text-align: left;
   cursor: pointer;
   outline: none;
@@ -147,28 +148,49 @@
   width: 100%;
   height: var(--bm-row);
   margin: 0;
-  padding: 0 0 0 var(--bm-indent);
-  border: 0;
-  background: none;
-  color: var(--bm-muted);
+  padding: 0 10px 0 var(--bm-indent);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: color-mix(in srgb, var(--bm-ink) 88%, transparent);
   font: inherit;
+  font-size: var(--bm-font);
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   outline: none;
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
-  transition: color 200ms ease;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .branched-menu__item:hover {
     color: var(--bm-ink);
+    background: rgba(88, 166, 255, 0.1);
+    border-color: rgba(88, 166, 255, 0.16);
   }
 }
 
 .branched-menu__item[data-active] {
   color: var(--bm-accent);
-  font-weight: 500;
+  font-weight: 700;
+  background: rgba(88, 166, 255, 0.16);
+  border-color: rgba(88, 166, 255, 0.38);
+}
+
+.branched-menu__label {
+  white-space: nowrap;
+}
+
+html.theme-light .branched-menu__item:hover {
+  background: rgba(9, 105, 218, 0.08);
+  border-color: rgba(9, 105, 218, 0.14);
+}
+
+html.theme-light .branched-menu__item[data-active] {
+  background: rgba(9, 105, 218, 0.12);
+  border-color: rgba(9, 105, 218, 0.3);
 }
 
 .branched-menu__icon {

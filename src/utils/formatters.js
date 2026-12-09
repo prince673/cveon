@@ -13,6 +13,18 @@ export function formatDate(str) {
 }
 
 /**
+ * Plain-text severity label for API payloads.
+ */
+export function severityLabel(score) {
+  const n = parseFloat(score)
+  if (Number.isNaN(n)) return 'Unknown'
+  if (n >= 9.0) return 'Critical'
+  if (n >= 7.0) return 'High'
+  if (n >= 4.0) return 'Medium'
+  return 'Low'
+}
+
+/**
  * Return severity label and Tailwind color classes based on CVSS score.
  */
 export function getSeverity(score) {
@@ -46,4 +58,18 @@ export function timeAgo(dateStr) {
   const hrs = Math.floor(mins / 60)
   if (hrs < 24) return `${hrs}h ago`
   return `${Math.floor(hrs / 24)}d ago`
+}
+
+/**
+ * Solid background for compact score chips ("CRITICAL" style labels).
+ * Distinct from getSeverity(), which returns the translucent badge palette.
+ */
+export function severitySolidBg(severity) {
+  switch (String(severity || '').toUpperCase()) {
+    case 'CRITICAL': return 'bg-red-500'
+    case 'HIGH':     return 'bg-orange-500'
+    case 'MEDIUM':   return 'bg-yellow-500'
+    case 'LOW':      return 'bg-green-500'
+    default:         return 'bg-gray-500'
+  }
 }

@@ -3,6 +3,8 @@ import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
 import ThreatTicker from './ThreatTicker'
 
+// Rendered only below md, where the Explore menu is hidden. On desktop the
+// Explore menu is the single entry point for these views.
 const NAV = [
   { key: 'home',    view: 'home',    label: 'Search',  icon: SearchIcon },
   { key: 'batch',   view: 'batch',   label: 'Batch',   icon: ListIcon },
@@ -37,8 +39,8 @@ export default function Header({ view, onNavigate, onSearchCve, theme, onToggleT
           </span>
         </button>
 
-        {/* Nav */}
-        <nav className="flex items-center gap-1">
+        {/* Nav — mobile only: the Explore menu is hidden below md */}
+        <nav className="flex items-center gap-1 md:hidden">
           {NAV.map(item => {
             const NavIcon = item.icon
             const active = view === item.view
@@ -46,6 +48,7 @@ export default function Header({ view, onNavigate, onSearchCve, theme, onToggleT
               <button
                 key={item.key}
                 onClick={() => onNavigate?.(item.view)}
+                aria-label={item.label}
                 className={`flex items-center gap-1.5 px-3 h-8 rounded-md text-[13px]
                             transition-colors duration-150 ${
                   active
@@ -77,17 +80,6 @@ export default function Header({ view, onNavigate, onSearchCve, theme, onToggleT
           </button>
 
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-
-          <a
-            href="https://nvd.nist.gov/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden md:flex items-center gap-1 text-xs px-2 py-1.5 -my-1
-                       text-[#8b949e] hover:text-accent-cyan transition-colors duration-150"
-          >
-            NVD
-            <span className="text-[9px] opacity-60">↗</span>
-          </a>
 
           {/* Notification Bell */}
           <NotificationBell onSelectCve={onSearchCve} />

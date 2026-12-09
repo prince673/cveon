@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react'
 import { compareCVEs } from '../services/api'
 import { getSeverity, formatDate } from '../utils/formatters'
+import { isValidCveId } from '../utils/cveFormat'
+import { priorityStyle } from '../utils/priorityStyles'
 import { CompareIcon, ArrowLeftIcon, PlusIcon } from './icons'
 
-const CVE_REGEX = /^CVE-\d{4}-\d{4,}$/i
-
-const PRIORITY_STYLES = {
-  P1: { text: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/30', ring: '#f85149' },
-  P2: { text: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30', ring: '#db6d28' },
-  P3: { text: 'text-yellow-400', bg: 'bg-yellow-500/10', border: 'border-yellow-500/30', ring: '#d29922' },
-  P4: { text: 'text-green-400', bg: 'bg-green-500/10', border: 'border-green-500/30', ring: '#3fb950' },
-}
-
 function PriorityPill({ p }) {
-  const s = PRIORITY_STYLES[p] || PRIORITY_STYLES.P4
+  const s = priorityStyle(p)
   return (
     <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-semibold border ${s.text} ${s.bg} ${s.border}`}>
       {p}
@@ -129,7 +122,7 @@ export default function CompareView({ onReset }) {
       setError('Enter at least two CVE IDs to compare.')
       return
     }
-    const invalid = ids.filter(id => !CVE_REGEX.test(id))
+    const invalid = ids.filter(id => !isValidCveId(id))
     if (invalid.length) {
       setError(`Invalid CVE ID format: ${invalid.join(', ')}`)
       return
@@ -153,7 +146,7 @@ export default function CompareView({ onReset }) {
   // Overall verdict: unique highest risk score wins the banner.
   const riskLeaders = rows.length >= 2 ? leaders(rows, r => r.risk?.score || 0) : null
   const champion = riskLeaders && !riskLeaders.tie ? rows[riskLeaders.idxs[0]] : null
-  const championStyle = champion ? (PRIORITY_STYLES[champion.risk?.priority] || PRIORITY_STYLES.P4) : null
+  const championStyle = champion ? (priorityStyle(champion.risk?.priority)) : null
 
   const cwesAcross = [...new Set(rows.flatMap(r => r.cwes || []))]
   const allProducts = rows.flatMap(r => (r.products || []).map(p => p.toLowerCase()))
@@ -284,7 +277,7 @@ export default function CompareView({ onReset }) {
               <div className={`${GRID} pb-4 border-b border-dark-border`}>
                 <span className="section-label self-center">Risk</span>
                 {rows.map((r, i) => {
-                  const s = PRIORITY_STYLES[r.risk?.priority] || PRIORITY_STYLES.P4
+                  const s = priorityStyle(r.risk?.priority)
                   const win = riskLeaders?.idxs.includes(i)
                   return (
                     <div key={r.cve_id} className="flex flex-col items-center gap-2 animate-fade-up"

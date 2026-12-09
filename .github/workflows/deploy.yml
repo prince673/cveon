@@ -33,6 +33,7 @@ jobs:
       - name: Run lint and tests
         run: |
           npm run lint
+          npm run check:detections
           npm test
 
       - name: Build static site

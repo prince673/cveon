@@ -106,9 +106,9 @@ export default function LatestIntel({ onSelectCve, onOpenKev }) {
   }, [reloadTick])
 
   return (
-    <section className="mt-4 grid md:grid-cols-2 gap-4" aria-label="Latest intelligence">
+    <section className="mt-4 grid md:grid-cols-2 gap-4 min-w-0" aria-label="Latest intelligence">
       {/* ── Newest NVD disclosures ── */}
-      <div className="card-flat !p-4 flex flex-col animate-fade-up" style={{ animationDelay: '120ms' }}>
+      <div className="card-flat !p-4 flex flex-col min-w-0 animate-fade-up" style={{ animationDelay: '120ms' }}>
         <div className="flex items-center justify-between mb-3 px-1">
           <span className="section-label flex items-center gap-2">
             Newest disclosures · NVD
@@ -147,7 +147,7 @@ export default function LatestIntel({ onSelectCve, onOpenKev }) {
                            hover:bg-dark-card2 transition-colors group"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 min-w-0">
                     <span className="font-mono text-xs font-semibold text-[#58a6ff] truncate">
                       {c.id}
                     </span>
@@ -171,7 +171,7 @@ export default function LatestIntel({ onSelectCve, onOpenKev }) {
       </div>
 
       {/* ── Newest KEV additions ── */}
-      <div className="card-flat !p-4 flex flex-col animate-fade-up" style={{ animationDelay: '200ms' }}>
+      <div className="card-flat !p-4 flex flex-col min-w-0 animate-fade-up" style={{ animationDelay: '200ms' }}>
         <div className="flex items-center justify-between mb-3 px-1">
           <span className="section-label flex items-center gap-2">
             Newest KEV additions · CISA
@@ -217,7 +217,7 @@ export default function LatestIntel({ onSelectCve, onOpenKev }) {
                            hover:bg-dark-card2 transition-colors group"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono text-xs font-semibold text-[#58a6ff] truncate">
                       {e.cve_id}
                     </span>

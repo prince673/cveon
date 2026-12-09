@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { SearchIcon, CheckIcon } from './icons'
 import { normalizeCveInput, isValidCveId } from '../utils/cveFormat'
 import { getRecents, subscribeMemory, clearRecents } from '../utils/sessionMemory'
+import LetterGlitch from './LetterGlitch'
 
 const EXAMPLES = [
   'CVE-2021-44228', // Log4Shell
@@ -11,7 +12,7 @@ const EXAMPLES = [
   'CVE-2022-22965', // Spring4Shell
 ]
 
-export default function InputForm({ onSubmit, loading }) {
+export default function InputForm({ onSubmit, loading, theme }) {
   const [value, setValue] = useState('')
   const [error, setError] = useState('')
   const [placeholderIdx, setPlaceholderIdx] = useState(0)
@@ -71,7 +72,30 @@ export default function InputForm({ onSubmit, loading }) {
 
   return (
     <section className="mb-6">
-      <div className="card-flat px-6 py-8">
+      <div className="card-flat relative overflow-hidden px-6 py-8">
+        {/* Ambient coverage: legible behind the copy, active at the edges. */}
+        <div className="absolute inset-0" aria-hidden="true">
+          <LetterGlitch
+            glitchColors={theme === 'light' ? ['#0969da', '#0f9f6e'] : ['#58a6ff', '#61dca3']}
+            baseColor={theme === 'light' ? '#1f2328' : '#e6edf3'}
+            fontSize={12}
+            spacing={0.7}
+            density={0.8}
+            baseOpacity={0.14}
+            glitchAmount={0.32}
+            speed={0.9}
+            flow={0.4}
+            interactive
+            cursorRadius={150}
+            clickEffect="tear"
+            edgeFade={0.3}
+            centerFade={0.55}
+            intro
+            lightMode={theme === 'light'}
+          />
+        </div>
+
+        <div className="relative z-10">
         {/* Title */}
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 animate-fade-up">
           <span className="text-gradient">CVE vulnerability lookup</span>
@@ -185,6 +209,7 @@ export default function InputForm({ onSubmit, loading }) {
               {id}
             </button>
           ))}
+        </div>
         </div>
       </div>
 

@@ -43,3 +43,7 @@ docker-compose.override.yml
 *.db-wal
 *.db-shm
 *.sqlite3
+
+# Local verification screenshots / browser tooling
+shots/
+.playwright-mcp/

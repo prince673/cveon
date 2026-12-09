@@ -1,46 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { BellIcon } from './icons'
 import LatestCvePopup from './LatestCvePopup'
-
-// Only show CVEs published in the last 60 days to avoid ancient CVEs
-// that were recently re-imported/modified. NVD API defaults to pubDate desc,
-// but we add explicit params for clarity and a pubStartDate filter.
-function buildNvdRecentUrl() {
-  const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .split('T')[0];
-  return (
-    'https://services.nvd.nist.gov/rest/json/cves/2.0?' +
-    new URLSearchParams({
-      resultsPerPage: '8',
-      startIndex: '0',
-      sortBy: 'pubDate',
-      sortOrder: 'desc',
-      pubStartDate: sixtyDaysAgo,
-    })
-  );
-}
-
-function severityColor(severity) {
-  if (!severity) return 'bg-gray-500'
-  const s = severity.toUpperCase()
-  if (s === 'CRITICAL') return 'bg-red-500'
-  if (s === 'HIGH') return 'bg-orange-500'
-  if (s === 'MEDIUM') return 'bg-yellow-500'
-  return 'bg-green-500'
-}
-
-function timeAgo(dateStr) {
-  if (!dateStr) return ''
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  const days = Math.floor(hrs / 24)
-  return `${days}d ago`
-}
+import { fetchNewestCves } from '../services/api'
+import { timeAgo, severitySolidBg } from '../utils/formatters'
 
 export default function NotificationBell({ onSelectCve }) {
   const [open, setOpen] = useState(false)
@@ -51,7 +13,8 @@ export default function NotificationBell({ onSelectCve }) {
   const [latestCve, setLatestCve] = useState(null)
   const [showPopup, setShowPopup] = useState(false)
   const panelRef = useRef(null)
-  const lastSeenRef = useRef(sessionStorage.getItem('cveon_last_seen_cve') || '')
+  // RAM only: no storage entry beyond the disclaimer flag and vote hashes.
+  const lastSeenRef = useRef('')
 
   useEffect(() => {
     let cancelled = false
@@ -60,32 +23,7 @@ export default function NotificationBell({ onSelectCve }) {
       setLoading(true)
       setError(null)
       try {
-        const resp = await fetch(buildNvdRecentUrl(), {
-          headers: { Accept: 'application/json' },
-        })
-        if (!resp.ok) throw new Error('NVD unavailable')
-        const data = await resp.json()
-        const items = (data.vulnerabilities || []).map(v => {
-          const cve = v.cve || {}
-          const desc =
-            (cve.descriptions || []).find(d => d.lang === 'en')?.value ||
-            'No description.'
-          const metrics = cve.metrics || {}
-          const cvss =
-            metrics.cvssMetricV31?.[0] ||
-            metrics.cvssMetricV40?.[0] ||
-            metrics.cvssMetricV30?.[0] ||
-            null
-          const score = cvss?.cvssData?.baseScore ?? null
-          const severity = cvss?.cvssData?.baseSeverity || null
-          return {
-            id: cve.id,
-            description: desc.length > 120 ? desc.slice(0, 117) + '…' : desc,
-            published: cve.published,
-            score,
-            severity,
-          }
-        })
+        const items = await fetchNewestCves(8)
         if (!cancelled) {
           setCves(items)
           if (items.length > 0) {
@@ -125,9 +63,6 @@ export default function NotificationBell({ onSelectCve }) {
 
   function markLastSeen(id) {
     lastSeenRef.current = id
-    // sessionStorage (not localStorage): erased when the tab closes, keeping
-    // the app's zero-persistence privacy promise.
-    sessionStorage.setItem('cveon_last_seen_cve', id)
   }
 
   function handleOpen() {
@@ -218,7 +153,7 @@ export default function NotificationBell({ onSelectCve }) {
                   {cve.score !== null && (
                     <span
                       className={`text-[10px] font-bold px-1.5 py-0.5 rounded
-                                  text-white ${severityColor(cve.severity)}`}
+                                  text-white ${severitySolidBg(cve.severity)}`}
                     >
                       {cve.score}
                     </span>

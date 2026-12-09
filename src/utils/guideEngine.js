@@ -388,6 +388,12 @@ export function buildGuide(cveData) {
   return {
     key,
     name: template.name,
+    // CVE metadata used by detection verification (static + Nuclei template).
+    cveId: cveId || null,
+    cveProducts: products,
+    cveAffected: cveData.affected || [],
+    cveDescription: cveData.description || '',
+    cveCwes: cveData.cwes || [],
     detect: detectSteps,
     exploit,
     mitigate,

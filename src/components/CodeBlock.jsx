@@ -3,7 +3,8 @@ import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter'
 import bash from 'react-syntax-highlighter/dist/esm/languages/prism/bash'
 import python from 'react-syntax-highlighter/dist/esm/languages/prism/python'
 import html from 'react-syntax-highlighter/dist/esm/languages/prism/markup'
-import { isOpenableUrl } from '../utils/commandType'
+import { hasVoted, toggleVote } from '../utils/commandVotes'
+import { StarIcon } from './icons'
 
 SyntaxHighlighter.registerLanguage('bash', bash)
 SyntaxHighlighter.registerLanguage('python', python)
@@ -33,29 +34,23 @@ function detectLang(code, kind) {
   return 'bash'
 }
 
-export default function CodeBlock({ code, unfilled, kind }) {
-  const [copied, setCopied] = useState(false)
+export default function CodeBlock({ code, kind, voteTarget }) {
   const type = kind || 'shell'
-  const openable = type === 'url' && isOpenableUrl(code)
 
-  function handleOpen() {
-    window.open(code.trim(), '_blank', 'noopener')
-  }
+  // Votes belong to the guide's command template, not to the user's filled-in
+  // values, so the star keeps its state when placeholders change.
+  const target = voteTarget || code
+  const [voteState, setVoteState] = useState(() => ({ target, voted: hasVoted(target) }))
+  const voted = voteState.target === target ? voteState.voted : hasVoted(target)
 
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      // Fallback — silently fail
-    }
+  function handleVote() {
+    setVoteState({ target, voted: toggleVote(target) })
   }
 
   const lang = detectLang(code, type)
 
   return (
-    <div className="relative mt-2 rounded-md border border-dark-border overflow-hidden group">
+    <div className="relative mt-2 rounded-md border border-dark-border overflow-hidden">
       <SyntaxHighlighter
         language={lang}
         style={darkTheme}
@@ -70,62 +65,25 @@ export default function CodeBlock({ code, unfilled, kind }) {
         {code}
       </SyntaxHighlighter>
 
-      {/* Action buttons + hints */}
-      <div className="absolute top-2 right-2 flex items-center gap-1.5">
-        {type === 'html' && (
-          <span
-            title="Browser/HTML payload — inject this into the vulnerable parameter or host it as a file. Do NOT paste it into a terminal."
-            className="bg-[#21262d] border border-[#58a6ff]/50 text-[#58a6ff]
-                       rounded px-2 py-0.5 text-xs font-medium"
-          >
-            payload — inject, not shell
-          </span>
-        )}
-        {type === 'url' && !openable && (
-          <span
-            title="Fill the target value in the panel above, then this becomes an openable link"
-            className="bg-[#21262d] border border-amber-500/50 text-amber-400
-                       rounded px-2 py-0.5 text-xs font-medium"
-          >
-            link — fill target
-          </span>
-        )}
-        {unfilled && (
-          <span
-            title="This command still has [PLACEHOLDER] values — fill them in the panel above"
-            className="bg-[#21262d] border border-amber-500/50 text-amber-400
-                       rounded px-2 py-0.5 text-xs font-medium"
-          >
-            needs values
-          </span>
-        )}
-        {openable && (
-          <button
-            onClick={handleOpen}
-            aria-label="Open payload URL in browser"
-            className="bg-[#21262d] hover:bg-[#1f6feb]
-                       text-[#8b949e] hover:text-white
-                       border border-dark-border
-                       rounded px-2 py-0.5 text-xs font-medium
-                       transition-colors duration-150
-                       opacity-0 group-hover:opacity-100"
-          >
-            Open ↗
-          </button>
-        )}
-        <button
-          onClick={handleCopy}
-          aria-label="Copy command"
-          className="bg-[#21262d] hover:bg-[#30363d]
-                     text-[#8b949e] hover:text-gray-100
-                     border border-dark-border
-                     rounded px-2 py-0.5 text-xs font-medium
-                     transition-colors duration-150
-                     opacity-0 group-hover:opacity-100"
-        >
-          {copied ? '✓ Copied' : 'Copy'}
-        </button>
-      </div>
+      {/* The only control on the command: a star vote in the corner. */}
+      <button
+        onClick={handleVote}
+        aria-pressed={voted}
+        aria-label={voted ? 'Remove your vote that this command is correct' : 'Vote that this command is correct'}
+        title={
+          voted
+            ? 'You marked this command as correct — click to remove it. Saved only in this browser.'
+            : 'Mark this command as correct. Saved only in this browser.'
+        }
+        className={`absolute top-2 right-2 inline-flex items-center justify-center rounded border p-1.5
+                    transition-colors duration-150 ${
+          voted
+            ? 'bg-amber-500/15 border-amber-500/50 text-amber-300'
+            : 'bg-[#21262d] border-dark-border text-[#8b949e] hover:text-amber-300 hover:border-amber-500/40'
+        }`}
+      >
+        <StarIcon size={13} fill={voted ? 'currentColor' : 'none'} />
+      </button>
     </div>
   )
 }

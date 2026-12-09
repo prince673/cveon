@@ -2,16 +2,8 @@ import { useEffect, useState, useRef } from 'react'
 import { batchLookup } from '../services/api'
 import { getSeverity } from '../utils/formatters'
 import { resultsToCsv, downloadCsv } from '../utils/csv'
+import { priorityStyle, PRIORITY_RINGS } from '../utils/priorityStyles'
 import { ListIcon, UploadIcon, SearchIcon, ArrowLeftIcon } from './icons'
-
-const CVE_REGEX = /^CVE-\d{4}-\d{4,}$/i
-
-const PRIORITY_STYLES = {
-  P1: { text: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/30' },
-  P2: { text: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30' },
-  P3: { text: 'text-yellow-400', bg: 'bg-yellow-500/10', border: 'border-yellow-500/30' },
-  P4: { text: 'text-green-400', bg: 'bg-green-500/10', border: 'border-green-500/30' },
-}
 
 const SORT_KEYS = {
   cve_id: { label: 'CVE ID', get: r => r.cve_id },
@@ -21,15 +13,13 @@ const SORT_KEYS = {
 }
 
 function PriorityBadge({ priority }) {
-  const s = PRIORITY_STYLES[priority] || PRIORITY_STYLES.P4
+  const s = priorityStyle(priority)
   return (
     <span className={`inline-flex px-2 py-0.5 rounded text-xs font-semibold border ${s.text} ${s.bg} ${s.border}`}>
       {priority}
     </span>
   )
 }
-
-const RING_COLORS = { P1: '#f85149', P2: '#db6d28', P3: '#d29922', P4: '#3fb950' }
 
 /**
  * Tiny 270° risk ring shown inline in each batch row. Sweeps from 0 to the
@@ -44,7 +34,7 @@ function MiniRing({ score, priority }) {
     return () => cancelAnimationFrame(id)
   }, [])
 
-  const color = RING_COLORS[priority] || '#8b949e'
+  const color = PRIORITY_RINGS[priority] || '#8b949e'
   const C = 2 * Math.PI * 11
   const ARC = 0.75
   const dash = (live ? Math.min(score, 100) / 100 : 0) * ARC * C
@@ -107,7 +97,7 @@ function RiskDistribution({ rows }) {
             <div
               key={p}
               className="h-full transition-all duration-700"
-              style={{ width: live ? `${(counts[p] / total) * 100}%` : '0%', background: RING_COLORS[p] }}
+              style={{ width: live ? `${(counts[p] / total) * 100}%` : '0%', background: PRIORITY_RINGS[p] }}
               title={`${p}: ${counts[p]}`}
             />
           ) : null
@@ -116,7 +106,7 @@ function RiskDistribution({ rows }) {
       <div className="flex items-center gap-3 mt-1.5">
         {['P1', 'P2', 'P3', 'P4'].map(p => (
           <span key={p} className="inline-flex items-center gap-1 text-[10px] text-gray-500">
-            <span className="w-2 h-2 rounded-sm" style={{ background: RING_COLORS[p] }} aria-hidden="true" />
+            <span className="w-2 h-2 rounded-sm" style={{ background: PRIORITY_RINGS[p] }} aria-hidden="true" />
             {p} · {counts[p]}
           </span>
         ))}

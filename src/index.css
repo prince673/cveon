@@ -4,7 +4,7 @@
 
 /* ─────────────────────────────────────────────────────────────────────────────
    CVEon design system v2 — "Night Ops HUD"
-   Deep-space backdrop · drifting aurora · glass surfaces · gradient accents.
+   Deep-space backdrop · WebGPU waves · glass surfaces · gradient accents.
    Severity/priority colors stay semantic and live only near data.
    All motion is CSS-only and disabled under prefers-reduced-motion.
    ───────────────────────────────────────────────────────────────────────────── */
@@ -38,51 +38,6 @@
   }
   ::-webkit-scrollbar-thumb:hover { background-color: #3d444d; }
 
-  /* ── Animated backdrop scene ─────────────────────────────────────────── */
-  .bg-scene {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  .aurora {
-    position: absolute;
-    border-radius: 9999px;
-    filter: blur(90px);
-    will-change: transform;
-  }
-  .aurora-1 {
-    width: 560px; height: 560px;
-    top: -180px; left: -120px;
-    background: radial-gradient(circle at 35% 35%, rgba(31, 111, 235, 0.34), transparent 65%);
-    animation: drift 26s ease-in-out infinite alternate;
-  }
-  .aurora-2 {
-    width: 460px; height: 460px;
-    top: 8%; right: -160px;
-    background: radial-gradient(circle at 60% 40%, rgba(188, 140, 255, 0.16), transparent 65%);
-    animation: drift 38s ease-in-out infinite alternate-reverse;
-  }
-  .aurora-3 {
-    width: 640px; height: 640px;
-    bottom: -260px; left: 28%;
-    background: radial-gradient(circle at 50% 50%, rgba(63, 185, 80, 0.09), transparent 65%);
-    animation: drift 32s ease-in-out infinite alternate;
-  }
-
-  .grid-overlay {
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(rgba(139, 148, 158, 0.055) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(139, 148, 158, 0.055) 1px, transparent 1px);
-    background-size: 44px 44px;
-    -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 100%);
-    mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 100%);
-  }
-
   /* Content sits above the backdrop scene */
   .above-scene { position: relative; z-index: 10; }
 }
@@ -91,32 +46,48 @@
   /* ── Surfaces: glass ───────────────────────────────────────────────── */
   .card {
     @apply rounded-xl p-5 animate-fade-in;
-    background: rgba(22, 27, 34, 0.55);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(240, 246, 252, 0.09);
-    box-shadow: 0 1px 0 rgba(240, 246, 252, 0.04) inset, 0 8px 24px rgba(1, 4, 9, 0.35);
+    background: rgba(13, 17, 23, 0.9);
+    backdrop-filter: blur(18px) saturate(1.1);
+    -webkit-backdrop-filter: blur(18px) saturate(1.1);
+    border: 1px solid rgba(240, 246, 252, 0.2);
+    box-shadow:
+      0 1px 0 rgba(240, 246, 252, 0.07) inset,
+      0 0 0 1px rgba(88, 166, 255, 0.05),
+      0 16px 40px rgba(1, 4, 9, 0.5);
     transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
   }
   .card:hover {
-    border-color: rgba(88, 166, 255, 0.32);
-    box-shadow: 0 1px 0 rgba(240, 246, 252, 0.05) inset, 0 12px 36px rgba(1, 4, 9, 0.45);
+    border-color: rgba(88, 166, 255, 0.5);
+    box-shadow:
+      0 1px 0 rgba(240, 246, 252, 0.09) inset,
+      0 0 0 1px rgba(88, 166, 255, 0.16),
+      0 20px 48px rgba(1, 4, 9, 0.6);
   }
 
   .card-flat {
     @apply rounded-xl p-5;
-    background: rgba(22, 27, 34, 0.55);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(240, 246, 252, 0.09);
-    box-shadow: 0 1px 0 rgba(240, 246, 252, 0.04) inset, 0 8px 24px rgba(1, 4, 9, 0.3);
+    background: rgba(13, 17, 23, 0.9);
+    backdrop-filter: blur(18px) saturate(1.1);
+    -webkit-backdrop-filter: blur(18px) saturate(1.1);
+    border: 1px solid rgba(240, 246, 252, 0.2);
+    box-shadow:
+      0 1px 0 rgba(240, 246, 252, 0.07) inset,
+      0 0 0 1px rgba(88, 166, 255, 0.05),
+      0 16px 40px rgba(1, 4, 9, 0.45);
+  }
+
+  /* Card headings carry the hierarchy: keep them heavy and crisp. */
+  .card h2, .card-flat h2, .card h3, .card-flat h3 {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #f0f6fc;
   }
 
   /* Recessed panel for secondary data inside a card */
   .inset-panel {
     @apply rounded-lg;
-    background: rgba(5, 7, 13, 0.55);
-    border: 1px solid rgba(240, 246, 252, 0.07);
+    background: rgba(5, 7, 13, 0.62);
+    border: 1px solid rgba(240, 246, 252, 0.11);
   }
 
   /* Opaque panel for sticky header + footer strip */
@@ -188,7 +159,7 @@
 
   /* ── Typography helpers ────────────────────────────────────────────── */
   .section-label {
-    @apply text-[11px] font-semibold uppercase text-[#8b949e];
+    @apply text-[11px] font-bold uppercase text-[#adbac7];
     letter-spacing: 0.09em;
   }
 
@@ -203,8 +174,8 @@
   /* ── Stat box ──────────────────────────────────────────────────────── */
   .stat-box {
     @apply flex flex-col gap-1 rounded-lg px-3.5 py-3;
-    background: rgba(5, 7, 13, 0.45);
-    border: 1px solid rgba(240, 246, 252, 0.08);
+    background: rgba(5, 7, 13, 0.55);
+    border: 1px solid rgba(240, 246, 252, 0.12);
     transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
   }
   .stat-box:hover {
@@ -241,11 +212,63 @@
     animation: shimmer 1.8s linear infinite;
   }
 
-  /* Legacy glow aliases — neutralized so old hover:* classes are no-ops */
-  .glow-cyan  { box-shadow: none; }
-  .glow-red   { box-shadow: none; }
-  .glow-amber { box-shadow: none; }
-  .glow-green { box-shadow: none; }
+}
+
+
+/* ── Loading animation ───────────────────────────────────────────────────────
+   A red core with two white dots orbiting it. The stage is fixed so the
+   rotating dots never affect layout. */
+.loader-stage {
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+}
+
+.loader {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #d80032;
+}
+
+.loader::before,
+.loader::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #fff;
+  transform: rotate(0deg) translate(30px);
+  animation: loader-orbit 1s ease infinite;
+}
+
+.loader::after {
+  animation-delay: 0.5s;
+}
+
+@keyframes loader-orbit {
+  100% {
+    transform: rotate(360deg) translate(30px);
+  }
+}
+
+/* White dots would vanish on the light background. */
+html.theme-light .loader::before,
+html.theme-light .loader::after {
+  background: #1f2328;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader::before,
+  .loader::after {
+    animation: none;
+    transform: translate(30px);
+  }
+  .loader::after {
+    transform: translate(-30px);
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -261,23 +284,16 @@ html.theme-light body {
 }
 
 /* Aurora softens dramatically in daylight */
-html.theme-light .aurora-1 { background: radial-gradient(circle at 35% 35%, rgba(9, 105, 218, 0.14), transparent 65%); }
-html.theme-light .aurora-2 { background: radial-gradient(circle at 60% 40%, rgba(130, 80, 223, 0.08), transparent 65%); }
-html.theme-light .aurora-3 { background: radial-gradient(circle at 50% 50%, rgba(26, 127, 55, 0.07), transparent 65%); }
-html.theme-light .grid-overlay {
-  background-image:
-    linear-gradient(rgba(31, 35, 40, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(31, 35, 40, 0.05) 1px, transparent 1px);
-}
-
 /* Surfaces */
 html.theme-light .card,
 html.theme-light .card-flat,
 html.theme-light .pill {
-  background: rgba(255, 255, 255, 0.75);
-  border-color: rgba(31, 35, 40, 0.14);
-  box-shadow: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 24px rgba(31, 35, 40, 0.06);
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(31, 35, 40, 0.2);
+  box-shadow: 0 1px 2px rgba(31, 35, 40, 0.06), 0 10px 28px rgba(31, 35, 40, 0.09);
 }
+html.theme-light .card h2, html.theme-light .card-flat h2,
+html.theme-light .card h3, html.theme-light .card-flat h3 { color: #1f2328; }
 html.theme-light .card:hover,
 html.theme-light .stat-box:hover {
   border-color: rgba(9, 105, 218, 0.4);
@@ -285,8 +301,8 @@ html.theme-light .stat-box:hover {
 }
 html.theme-light .stat-box,
 html.theme-light .inset-panel {
-  background: rgba(255, 255, 255, 0.65);
-  border-color: rgba(31, 35, 40, 0.12);
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(31, 35, 40, 0.16);
 }
 html.theme-light .glass {
   background: rgba(255, 255, 255, 0.8);
@@ -381,7 +397,7 @@ html.theme-light .hover\:bg-white\/\[0\.03\]:hover { background-color: #f6f8fa; 
    everything prints as black-on-white regardless of active theme.
    ───────────────────────────────────────────────────────────────────────────── */
 @media print {
-  header, footer, .no-print, .bg-scene { display: none !important; }
+  header, footer, .no-print { display: none !important; }
 
   body {
     background: #ffffff !important;
@@ -408,4 +424,62 @@ html.theme-light .hover\:bg-white\/\[0\.03\]:hover { background-color: #f6f8fa; 
   .skeleton { display: none !important; }
 
   a[href]::after { content: " (" attr(href) ")"; font-size: 9px; color: #555555; }
+}
+
+/* ---------------------------------------------------------------------------
+ * Whole-site background layer
+ * The WebGPU canvas sits inside .site-bg when it is available; this CSS layer
+ * is what everyone sees otherwise (no WebGPU, blocked shader, reduced motion).
+ * ------------------------------------------------------------------------- */
+.site-bg {
+  background-color: #05070d;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.site-bg__fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1100px 620px at 82% -12%, rgba(56, 139, 253, 0.16), transparent 68%),
+    radial-gradient(900px 560px at 6% 4%, rgba(88, 166, 255, 0.10), transparent 70%),
+    radial-gradient(760px 520px at 50% 112%, rgba(35, 90, 160, 0.14), transparent 70%);
+}
+
+.site-bg__fallback::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 190, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 190, 255, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, #000 35%, transparent 100%);
+}
+
+html.theme-light .site-bg { background-color: #f6f8fa; }
+
+html.theme-light .site-bg__fallback {
+  background:
+    radial-gradient(1100px 620px at 82% -12%, rgba(9, 105, 218, 0.10), transparent 68%),
+    radial-gradient(900px 560px at 6% 4%, rgba(9, 105, 218, 0.06), transparent 70%),
+    radial-gradient(760px 520px at 50% 112%, rgba(120, 150, 190, 0.12), transparent 70%);
+}
+
+html.theme-light .site-bg__fallback::after {
+  background-image:
+    linear-gradient(rgba(20, 40, 80, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 40, 80, 0.05) 1px, transparent 1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-bg__fallback::after { background-image: none; }
+}
+
+/* ShapeWaves paints its own opaque shader background once the first frame is
+ * presented. Until then (and forever if WebGPU is unavailable) let the CSS
+ * fallback underneath stay visible instead of a flat colour. */
+.site-bg .shape-waves[data-ready='false'] {
+  background-color: transparent !important;
 }

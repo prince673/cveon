@@ -27,28 +27,13 @@ export default {
           pink:   '#58a6ff',
         },
       },
-      boxShadow: {
-        // Kept as no-ops so legacy hover:* classes in components stay valid
-        // without reintroducing glow effects.
-        glow:        '0 0 #0000',
-        'glow-soft': '0 0 #0000',
-        'glow-red':  '0 0 #0000',
-        'glow-amber':'0 0 #0000',
-        'glow-green':'0 0 #0000',
-        lift:        '0 0 #0000',
-        glass:       '0 0 #0000',
-      },
       animation: {
         'fade-up':   'fadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both',
         'fade-in':   'fadeIn 0.25s ease both',
         'scale-in':  'scaleIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both',
         'view-in':   'viewIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both',
         'spin-slow': 'spin 1.2s linear infinite',
-        'spin-med':  'spin 2s linear infinite',
-        'spin-fast': 'spin 0.7s linear infinite',
         shimmer:     'shimmer 1.8s linear infinite',
-        drift:       'drift 26s ease-in-out infinite alternate',
-        'drift-slow':'drift 38s ease-in-out infinite alternate-reverse',
         'pulse-dot': 'pulseDot 1.6s ease-in-out infinite',
         sweep:       'sweep 2.4s ease-in-out infinite',
         'glow-breathe': 'glowBreathe 3s ease-in-out infinite',
@@ -69,11 +54,6 @@ export default {
         shimmer: {
           from: { backgroundPosition: '-200% 0' },
           to:   { backgroundPosition: '200% 0' },
-        },
-        drift: {
-          '0%':   { transform: 'translate(0, 0) scale(1)' },
-          '50%':  { transform: 'translate(60px, -40px) scale(1.15)' },
-          '100%': { transform: 'translate(-40px, 50px) scale(0.95)' },
         },
         pulseDot: {
           '0%, 100%': { opacity: 1, transform: 'scale(1)' },

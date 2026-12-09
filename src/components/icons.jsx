@@ -34,6 +34,12 @@ export const ChartIcon = (p) => (
   <Icon {...p}><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-8" /><path d="M22 20H2" /></Icon>
 )
 
+export const StarIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 3.5l2.6 5.32 5.87.86-4.25 4.14 1 5.85L12 16.92l-5.22 2.75 1-5.85L3.53 9.68l5.87-.86L12 3.5Z" />
+  </Icon>
+)
+
 export const CopyIcon = (p) => (
   <Icon {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></Icon>
 )
