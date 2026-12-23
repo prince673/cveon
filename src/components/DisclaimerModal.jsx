@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { WarningIcon, CheckIcon } from './icons'
 
 const AGREED_KEY = 'cve_explorer_agreed'
@@ -11,10 +11,17 @@ const RULES = [
 ]
 
 export default function DisclaimerModal({ onAgree }) {
-  // sessionStorage keeps the acknowledgement alive for the current tab only.
-  // Closing the tab erases it — the app never persists anything between
-  // sessions, keeping the zero-footprint guarantee.
-  const [visible, setVisible] = useState(() => !sessionStorage.getItem(AGREED_KEY))
+  // Render closed on the server and on the first client pass (deterministic
+  // hydration), then check the per-tab acknowledgement in an effect. This also
+  // keeps the modal out of the pre-rendered HTML so crawlers and LCP are not
+  // blocked by it.
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    let agreed = false
+    try { agreed = Boolean(sessionStorage.getItem(AGREED_KEY)) } catch { /* storage unavailable */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!agreed) setVisible(true)
+  }, [])
   const [checked, setChecked] = useState(false)
   const panelRef = useRef(null)
 

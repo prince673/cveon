@@ -61,7 +61,7 @@ function MiniGauge({ score, color }) {
     return () => cancelAnimationFrame(id)
   }, [])
 
-  const animated = live && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const animated = live && typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const C = 2 * Math.PI * 30
   const ARC = 0.75
   const dash = (animated ? score / 100 : live ? score / 100 : 0) * ARC * C
@@ -158,7 +158,7 @@ export default function CompareView({ onReset }) {
         <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.06] border border-dark-border text-gray-400">
           <CompareIcon size={15} />
         </span>
-        <h2 className="text-base font-semibold text-gray-100">CVE comparison</h2>
+        <h1 className="text-base font-semibold text-gray-100">CVE comparison</h1>
       </header>
 
       <section className="card">

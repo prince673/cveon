@@ -7,9 +7,9 @@
  * - Explainability for every classification decision
  */
 
-import GUIDES from '../data/guideTemplates'
-import { GUIDE_TYPES } from '../data/guideTypes'
-import { getClassTechniques } from '../data/mitreData'
+import GUIDES from '../data/guideTemplates.js'
+import { GUIDE_TYPES } from '../data/guideTypes.js'
+import { getClassTechniques } from '../data/mitreData.js'
 
 const CWE_MAP = {
   'CWE-89': 'sqli', 'CWE-564': 'sqli',

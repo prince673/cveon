@@ -227,7 +227,7 @@ export default function BatchView({ onSelect }) {
         <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.06] border border-dark-border text-gray-400">
           <ListIcon size={15} />
         </span>
-        <h2 className="text-base font-semibold text-gray-100">Batch CVE analysis</h2>
+        <h1 className="text-base font-semibold text-gray-100">Batch CVE analysis</h1>
       </header>
 
       <section className="card">

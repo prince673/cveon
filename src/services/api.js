@@ -1,5 +1,8 @@
+import { parseCpeAffected, normalizeNvdData, normalizeCirclData } from '../utils/cveNormalize'
+
+export { parseCpeAffected }
+
 import { calculateRiskAssessment } from '../utils/riskEngine'
-import { severityLabel } from '../utils/formatters'
 
 // In-memory cache for CISA KEV catalog to avoid refetching on every search.
 // Volatile by design: it lives only in RAM for the current page load — nothing
@@ -115,11 +118,6 @@ export async function runWithConcurrency(items, limit, worker) {
   return results
 }
 
-function parseDate(dateStr) {
-  if (!dateStr) return null
-  const d = new Date(dateStr)
-  return isNaN(d.getTime()) ? null : d.toISOString()
-}
 
 // The cisa.gov download endpoint sends no Access-Control-Allow-Origin header, so a
 // pure client-side app (no proxy) cannot read its responses — the browser blocks
@@ -269,29 +267,13 @@ export async function fetchLatestCves(limit = 8) {
 }
 
 /**
- * Compact newest-CVE feed for the header bell: only `limit` rows are pulled
- * (unlike fetchLatestCves, which needs a whole day window for the home strip).
+ * Compact newest-CVE feed for the header bell. NVD API 2.0 has no sortBy /
+ * sortOrder parameters (they make the request 404), so reuse the narrow-window
+ * newest-feed helper and slice to the requested limit.
  */
-export async function fetchNewestCves(limit = 8, days = 60) {
-  const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .split('T')[0]
-  const url =
-    'https://services.nvd.nist.gov/rest/json/cves/2.0?' +
-    new URLSearchParams({
-      resultsPerPage: String(limit),
-      startIndex: '0',
-      sortBy: 'pubDate',
-      sortOrder: 'desc',
-      pubStartDate: start,
-    })
-  const resp = await fetchWithRetry(url, { headers: { Accept: 'application/json' } })
-  if (!resp.ok) throw new Error('NVD feed unavailable')
-  const data = await resp.json()
-  return (data.vulnerabilities || [])
-    .map(mapNvdVulnerability)
-    .sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')))
-    .slice(0, limit)
+export async function fetchNewestCves(limit = 8) {
+  const rows = await fetchLatestCves(Math.max(limit, 8))
+  return rows.slice(0, limit)
 }
 
 /**
@@ -373,7 +355,7 @@ async function fetchCveRaw(cveId) {
       const data = await nvdResp.json()
       const vuln = data.vulnerabilities?.[0]?.cve
       if (vuln) {
-        return normalizeNvd(vuln)
+        return normalizeNvdData(vuln)
       }
       sawEmptyResult = true
     } else if (nvdResp.status === 403 || nvdResp.status === 429) {
@@ -390,7 +372,7 @@ async function fetchCveRaw(cveId) {
     if (circlResp.ok) {
       const data = await circlResp.json()
       if (data && (data.id || data.summary)) {
-        return normalizeCircl(data)
+        return normalizeCirclData(data)
       }
       sawEmptyResult = true
     } else if (circlResp.status === 403 || circlResp.status === 429) {
@@ -413,204 +395,6 @@ async function fetchCveRaw(cveId) {
   throw new ApiError('not_found', `Vulnerability ${cveId} could not be retrieved from public intelligence feeds.`)
 }
 
-/**
- * Flatten NVD `configurations[].nodes[].cpeMatch[]` into affected component
- * records with their version ranges. Detection verification uses these ranges
- * to decide whether a version check is meaningful for a given CVE.
- *
- * @param {Array} configurations - NVD configurations array
- * @returns {Array<{part: string, vendor: string, product: string, version: string|null, vulnerable: boolean, range: {from: string|null, fromExclusive: string|null, to: string|null, toExclusive: string|null}}>}
- */
-export function parseCpeAffected(configurations) {
-  const out = []
-  const seen = new Set()
-
-  for (const config of configurations || []) {
-    for (const node of config.nodes || []) {
-      for (const match of node.cpeMatch || []) {
-        const criteria = match.criteria || match.cpe23Uri || ''
-        const parts = criteria.split(':')
-        if (parts.length < 6 || !parts[3] || !parts[4]) continue
-
-        const record = {
-          part: parts[2] || '',
-          vendor: parts[3].toLowerCase(),
-          product: parts[4].toLowerCase(),
-          version:
-            parts[5] && parts[5] !== '*' && parts[5] !== '-' ? parts[5] : null,
-          vulnerable: match.vulnerable !== false,
-          range: {
-            from: match.versionStartIncluding || null,
-            fromExclusive: match.versionStartExcluding || null,
-            to: match.versionEndIncluding || null,
-            toExclusive: match.versionEndExcluding || null,
-          },
-        }
-
-        const key = JSON.stringify(record)
-        if (!seen.has(key)) {
-          seen.add(key)
-          out.push(record)
-        }
-      }
-    }
-  }
-
-  return out
-}
-
-function normalizeNvd(data) {
-  const descriptions = data.descriptions || []
-  const descObj = descriptions.find(d => d.lang === 'en') || descriptions[0] || {}
-  const description = descObj.value || 'No description available.'
-
-  const metrics = data.metrics || {}
-  const cvss40 = metrics.cvssMetricV40?.[0]
-  const cvss31 = metrics.cvssMetricV31?.[0]
-  const cvss30 = metrics.cvssMetricV30?.[0]
-  const cvss2 = metrics.cvssMetricV2?.[0]
-
-  const cvss_scores = []
-  for (const [entry, ver] of [
-    [cvss40, '4.0'],
-    [cvss31, '3.1'],
-    [cvss30, '3.0'],
-    [cvss2, '2.0'],
-  ]) {
-    if (entry) {
-      const cd = entry.cvssData || entry
-      const score = cd.baseScore ?? entry.baseScore ?? null
-      cvss_scores.push({
-        version: ver,
-        score: score !== null ? parseFloat(score) : null,
-        severity: entry.baseSeverity || severityLabel(score),
-        vector_string: cd.vectorString || entry.vectorString || null,
-        attack_vector: cd.attackVector || null,
-        attack_complexity: cd.attackComplexity || null,
-        privileges_required: cd.privilegesRequired || null,
-        user_interaction: cd.userInteraction || null,
-        scope: cd.scope || null,
-        confidentiality: cd.confidentialityImpact || null,
-        integrity: cd.integrityImpact || null,
-        availability: cd.availabilityImpact || null,
-      })
-    }
-  }
-
-  const cwes = []
-  for (const w of data.weaknesses || []) {
-    for (const d of w.description || []) {
-      if (d.value && d.value.startsWith('CWE-')) {
-        cwes.push(d.value)
-      }
-    }
-  }
-
-  const products = []
-  for (const config of data.configurations || []) {
-    for (const node of config.nodes || []) {
-      for (const match of node.cpeMatch || []) {
-        const cpe = match.criteria || ''
-        const parts = cpe.split(':')
-        if (parts.length > 4) {
-          products.push(`${parts[3]}:${parts[4]}`)
-        }
-      }
-    }
-  }
-
-  const references = (data.references || []).map(r => r.url).filter(Boolean)
-  const affected = parseCpeAffected(data.configurations)
-
-  return {
-    description,
-    published_date: parseDate(data.published),
-    modified_date: parseDate(data.lastModified),
-    cvss_scores,
-    cwes: [...new Set(cwes)],
-    products: [...new Set(products)],
-    affected,
-    references: [...new Set(references)],
-  }
-}
-
-function normalizeCircl(data) {
-  let description = ''
-  if (typeof data.summary === 'string') {
-    description = data.summary
-  } else if (data.summary && typeof data.summary.description === 'string') {
-    description = data.summary.description
-  }
-
-  const cvssData = typeof data.cvss === 'object' && data.cvss ? data.cvss : {}
-  const cvss3Score = data.cvss3 ?? cvssData.score ?? null
-  const cvss2Score = cvssData.score ?? null
-
-  const cvss_scores = []
-  if (cvss3Score !== null) {
-    const s = parseFloat(cvss3Score)
-    cvss_scores.push({
-      version: '3.1',
-      score: isNaN(s) ? null : s,
-      severity: severityLabel(s),
-      vector_string: data['cvss3-vector'] || cvssData.vector || null,
-      attack_vector: null,
-      attack_complexity: null,
-      privileges_required: null,
-      user_interaction: null,
-      scope: null,
-      confidentiality: null,
-      integrity: null,
-      availability: null,
-    })
-  }
-
-  if (cvss2Score !== null && cvss2Score !== cvss3Score) {
-    const s = parseFloat(cvss2Score)
-    cvss_scores.push({
-      version: '2.0',
-      score: isNaN(s) ? null : s,
-      severity: severityLabel(s),
-      vector_string: null,
-      attack_vector: null,
-      attack_complexity: null,
-      privileges_required: null,
-      user_interaction: null,
-      scope: null,
-      confidentiality: null,
-      integrity: null,
-      availability: null,
-    })
-  }
-
-  const cwes = []
-  if (Array.isArray(data.cwe)) {
-    for (const c of data.cwe) {
-      if (typeof c === 'string') cwes.push(c)
-      else if (c && c.name) cwes.push(c.name)
-    }
-  } else if (typeof data.cwe === 'string') {
-    cwes.push(data.cwe)
-  }
-
-  const products = Array.isArray(data.vulnerable_product_list) ? data.vulnerable_product_list : []
-  const references = Array.isArray(data.references) ? data.references : []
-  // CIRCL exposes CPEs as a flat list, without version ranges.
-  const affected = parseCpeAffected([
-    { nodes: [{ cpeMatch: products.map(criteria => ({ criteria })) }] },
-  ])
-
-  return {
-    description,
-    published_date: parseDate(data.Published),
-    modified_date: parseDate(data.Modified),
-    cvss_scores,
-    cwes: [...new Set(cwes)],
-    products: [...new Set(products)],
-    affected,
-    references: [...new Set(references)],
-  }
-}
 
 /**
  * Single CVE lookup combining NVD/CIRCL + EPSS + CISA KEV + GitHub exploits.

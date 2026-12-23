@@ -8,7 +8,7 @@
  *   - No user data, no request bodies, no query strings persisted.
  */
 
-const CACHE_NAME = 'cveon-shell-v1'
+const CACHE_NAME = 'cveon-shell-v2'
 // Relative paths resolve against the SW's own location, so this works both at
 // site root and on subpath deployments (e.g. GitHub Pages project sites).
 const SHELL_ASSETS = [

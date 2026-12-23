@@ -40,6 +40,10 @@ export default function CodeBlock({ code, kind, voteTarget }) {
   // Votes belong to the guide's command template, not to the user's filled-in
   // values, so the star keeps its state when placeholders change.
   const target = voteTarget || code
+  // Votes live in localStorage. In a browser whose stored vote differs from
+  // the pre-rendered (unvoted) HTML, suppressHydrationWarning on the button
+  // keeps React from treating the attribute difference as an error; the
+  // state itself is already correct so the first click toggles properly.
   const [voteState, setVoteState] = useState(() => ({ target, voted: hasVoted(target) }))
   const voted = voteState.target === target ? voteState.voted : hasVoted(target)
 
@@ -68,6 +72,7 @@ export default function CodeBlock({ code, kind, voteTarget }) {
       {/* The only control on the command: a star vote in the corner. */}
       <button
         onClick={handleVote}
+        suppressHydrationWarning
         aria-pressed={voted}
         aria-label={voted ? 'Remove your vote that this command is correct' : 'Vote that this command is correct'}
         title={

@@ -35,7 +35,8 @@ is made at runtime.
 - **Star the commands that worked**: every command block has a star. Click it to record that the command is correct for this guide. Votes are kept in your browser only (no backend, never transmitted), so they are your own marks rather than cross-visitor totals.
 - **Detection verification**: Detection steps are checked statically (quoting, safety, product/CVE identity, expected signal) and against the 4,956 known ProjectDiscovery Nuclei CVE templates. When a template exists, the guide adds a CVE-specific `nuclei -id CVE-…` step and labels it **Template**; steps without one are labelled **Static** or **Class-level**. Nothing is executed — see `docs/detection-verification.md`.
 - **Batch Analysis & Compare**: paced, retry-capable analysis of CVE lists and side-by-side comparison.
-- **Deep Links**: hash routing (`#/cve/CVE-2021-44228`, `#/batch`, `#/compare`) makes every view shareable and reload-safe.
+- **Static, shareable URLs**: real paths (`/cve/CVE-2021-44228/`, `/kev/`, `/batch/`, `/compare/`, `/guides/…`) are pre-rendered for SEO and reload-safe; legacy `#/…` links redirect automatically.
+- **Per-page SEO**: 6,425 static pages with unique titles, descriptions, canonicals, JSON-LD, Open Graph cards and sitemaps — see [`docs/seo/README.md`](docs/seo/README.md).
 
 ## Quick Start
 
@@ -44,7 +45,7 @@ is made at runtime.
 npm install
 npm run dev
 ```
-Runs the dashboard at `http://localhost:5173`.
+Runs the dashboard at `http://localhost:5173/cveon/` (the base path follows `SITE_URL`; set `SITE_URL=http://localhost:5173 npm run dev` for the root).
 
 ### Docker (static serving only)
 ```bash
@@ -53,14 +54,40 @@ docker compose up -d --build
 Runs a single nginx container serving the built bundle at `http://localhost:80`. That is the entire stack — there are no other services.
 
 ### Continuous Deployment
-`.github/workflows/deploy.yml` builds the bundle and publishes it to GitHub Pages on `main`.
+`.github/workflows/deploy.yml` builds the pre-rendered site and publishes it to GitHub Pages on `main`, and runs daily to refresh the CVE snapshot. It validates the generated SEO before deploying.
+
+## Project Structure
+
+```
+src/
+  App.jsx, main.jsx, entry-server.jsx   App shell, hydration, SSR entry
+  components/                            Interactive UI components
+    seo/                                 SeoContent, HomeSeo, Breadcrumbs, ToolInfo
+  pages/                                 Route views (hubs, guides, static pages, 404)
+  seo/                                   Shared SEO modules (routes, metadata, schema, …)
+  data/                                  CVE/guide data + content/ editorial pages
+  services/, utils/                      API layer and utilities
+scripts/
+  seo/                                   Static SEO build, snapshot, OG, sitemaps, validation
+  build-nuclei-index.mjs, check-detections.mjs
+public/                                  Static assets (favicon, logo, manifest, service worker)
+docs/
+  seo/README.md                          SEO architecture, pipeline, page map
+  seo/roadmap.md                         SEO roadmap
+  seo/verification.md                    Verification report & check commands
+  detection-verification.md              Detection verification notes
+test/                                    Vitest suites (incl. seo.test.js)
+```
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Vite dev server |
-| `npm run build` | Production bundle (`dist/`) |
+| `npm run build` | Pre-rendered production site with per-page SEO (`dist/`) |
+| `npm run build:client` | Client bundle only |
+| `npm run data:seo` | Refresh the build-time CVE snapshot (NVD/KEV/EPSS) |
+| `npm run seo:validate` | Validate generated SEO in `dist/` |
 | `npm run preview` | Serve the production bundle locally |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest suite |

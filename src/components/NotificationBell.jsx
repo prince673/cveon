@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { BellIcon } from './icons'
-import LatestCvePopup from './LatestCvePopup'
 import { fetchNewestCves } from '../services/api'
 import { timeAgo, severitySolidBg } from '../utils/formatters'
 
@@ -10,8 +9,6 @@ export default function NotificationBell({ onSelectCve }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [hasNew, setHasNew] = useState(false)
-  const [latestCve, setLatestCve] = useState(null)
-  const [showPopup, setShowPopup] = useState(false)
   const panelRef = useRef(null)
   // RAM only: no storage entry beyond the disclaimer flag and vote hashes.
   const lastSeenRef = useRef('')
@@ -26,13 +23,8 @@ export default function NotificationBell({ onSelectCve }) {
         const items = await fetchNewestCves(8)
         if (!cancelled) {
           setCves(items)
-          if (items.length > 0) {
-            const top = items[0]
-            setLatestCve(top)
-            if (top.id !== lastSeenRef.current) {
-              setHasNew(true)
-              setShowPopup(true)
-            }
+          if (items.length > 0 && items[0].id !== lastSeenRef.current) {
+            setHasNew(true)
           }
         }
       } catch (err) {
@@ -61,17 +53,12 @@ export default function NotificationBell({ onSelectCve }) {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [open])
 
-  function markLastSeen(id) {
-    lastSeenRef.current = id
-  }
-
   function handleOpen() {
     setOpen(prev => !prev)
     if (!open && cves.length > 0) {
       setHasNew(false)
-      markLastSeen(cves[0].id)
+      lastSeenRef.current = cves[0].id
     }
-    setShowPopup(false)
   }
 
   function handleSelect(cveId) {
@@ -79,24 +66,9 @@ export default function NotificationBell({ onSelectCve }) {
     onSelectCve?.(cveId)
   }
 
-  function handleDismiss() {
-    setShowPopup(false)
-    if (latestCve) {
-      setHasNew(false)
-      markLastSeen(latestCve.id)
-    }
-  }
-
-  function handlePopupSelect(cveId) {
-    setShowPopup(false)
-    setHasNew(false)
-    markLastSeen(cveId)
-    onSelectCve?.(cveId)
-  }
-
   return (
     <div className="relative" ref={panelRef}>
-      {/* Bell button */}
+      {/* Bell button — opens the latest-CVE list on click (no automatic popup) */}
       <button
         onClick={handleOpen}
         className="relative flex items-center justify-center w-8 h-8 rounded-md
@@ -177,15 +149,6 @@ export default function NotificationBell({ onSelectCve }) {
             </div>
           )}
         </div>
-      )}
-
-      {/* Latest CVE alert popup — pops when a fresh CVE lands in the feed */}
-      {hasNew && latestCve && showPopup && (
-        <LatestCvePopup
-          cve={latestCve}
-          onClose={handleDismiss}
-          onSelectCve={handlePopupSelect}
-        />
       )}
     </div>
   )

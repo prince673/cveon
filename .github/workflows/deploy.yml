@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # Refresh the static CVE snapshot (EPSS/KEV/NVD) and rebuild pages daily.
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -36,11 +39,53 @@ jobs:
           npm run check:detections
           npm test
 
-      - name: Build static site
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Resolve site URL
+        id: site
+        run: |
+          URL="${{ steps.pages.outputs.base_url }}"
+          if [ -z "$URL" ]; then URL="${{ steps.pages.outputs.origin }}${{ steps.pages.outputs.base_path }}"; fi
+          if [ -z "$URL" ] || [ "$URL" = "/" ]; then URL="https://prince673.github.io/cveon"; fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Compute cache week
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache raw public feeds (NVD, KEV, EPSS)
+        uses: actions/cache@v4
+        with:
+          path: .cache/seo/raw
+          key: seo-raw-${{ runner.os }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            seo-raw-${{ runner.os }}-
+
+      - name: Cache generated OG images
+        uses: actions/cache@v4
+        with:
+          path: .cache/seo/og
+          key: seo-og-${{ runner.os }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            seo-og-${{ runner.os }}-
+
+      - name: Cache snapshot
+        uses: actions/cache@v4
+        with:
+          path: .cache/seo/snapshot.json
+          key: seo-snapshot-${{ runner.os }}-${{ github.run_number }}
+          restore-keys: |
+            seo-snapshot-${{ runner.os }}-
+
+      - name: Build static site with per-page SEO
+        env:
+          SITE_URL: ${{ steps.site.outputs.url }}
         run: npm run build
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
+      - name: Validate generated SEO
+        run: npm run seo:validate
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

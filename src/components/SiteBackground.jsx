@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy } from 'react'
+import { Component, Suspense, lazy, useEffect, useState } from 'react'
 
 const ShapeWaves = lazy(() => import('./ShapeWaves'))
 
@@ -30,8 +30,13 @@ class SilentBoundary extends Component {
  */
 export default function SiteBackground({ theme }) {
   const light = theme === 'light'
-  const supported =
-    typeof navigator !== 'undefined' && typeof navigator.gpu?.requestAdapter === 'function'
+  // Probe WebGPU after mount only: keeps SSR/hydration markup identical and
+  // defers the heavy shader chunk so it never competes with LCP.
+  const [supported, setSupported] = useState(false)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSupported(typeof navigator !== 'undefined' && typeof navigator.gpu?.requestAdapter === 'function')
+  }, [])
 
   return (
     <div className="site-bg fixed inset-0 z-0" aria-hidden="true">

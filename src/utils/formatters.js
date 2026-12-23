@@ -5,7 +5,7 @@ export function formatDate(str) {
   if (!str) return '—'
   try {
     return new Date(str).toLocaleDateString('en-US', {
-      year: 'numeric', month: 'short', day: 'numeric',
+      year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
     })
   } catch {
     return str

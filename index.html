@@ -4,13 +4,36 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="CVE vulnerability intelligence, risk scoring, and authorized-use exploitation guides." />
     <meta name="theme-color" content="#0d1117" />
+    <meta name="google-site-verification" content="_kq6CGw5gWdMI_uHqFOxZB_i9Q3LYhQRnOM27djx6rk" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>CVEon — Vulnerability Intelligence</title>
+    <!--seo-head-->
+    <script>
+      // Legacy hash-route redirect: #/cve/CVE-... and #/batch etc. become
+      // real static paths so old shared links keep working after the move
+      // from hash routing to static pages.
+      (function () {
+        var hash = window.location.hash;
+        if (!hash || hash === '#' || hash === '#/') return;
+        var raw = hash.replace(/^#\/?/, '').split('?')[0].replace(/\/+$/, '');
+        if (!raw) return;
+        var path = null;
+        var m = raw.match(/^cve\/(CVE-\d{4}-\d{4,})$/i);
+        if (m) path = 'cve/' + m[1].toUpperCase() + '/';
+        else if (raw === 'batch' || raw === 'compare' || raw === 'kev') path = raw + '/';
+        else if (raw === 'cve') path = 'cve/';
+        else if (raw === 'guides') path = 'guides/';
+        else if (/^guides\/[a-z0-9-]+$/i.test(raw)) path = raw.toLowerCase() + '/';
+        else if (['about', 'methodology', 'privacy', 'disclaimer'].indexOf(raw) !== -1) path = raw + '/';
+        else if (/^cve\/year\/\d{4}$/i.test(raw)) path = raw.toLowerCase() + '/';
+        else if (/^cve\/severity\/(critical|high|medium|low)$/i.test(raw)) path = raw.toLowerCase() + '/';
+        if (path) window.location.replace(new URL(path, document.baseURI).href);
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--seo-html--></div>
+    <!--seo-state-->
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

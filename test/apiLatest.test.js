@@ -41,11 +41,13 @@ describe('fetchNewestCves', () => {
       severity: 'High',
     })
 
-    // Compact query: exactly the requested page size, newest first.
+    // NVD API 2.0 rejects sortBy/sortOrder, so the helper must use the
+    // documented date-window parameters instead.
     const url = new URL(fetchMock.mock.calls[0][0])
-    expect(url.searchParams.get('resultsPerPage')).toBe('2')
-    expect(url.searchParams.get('sortBy')).toBe('pubDate')
-    expect(url.searchParams.get('sortOrder')).toBe('desc')
+    expect(url.searchParams.get('resultsPerPage')).toBe('2000')
+    expect(url.searchParams.has('sortBy')).toBe(false)
+    expect(url.searchParams.get('pubStartDate')).toBeTruthy()
+    expect(url.searchParams.get('pubEndDate')).toBeTruthy()
   })
 
   it('surfaces a readable error when NVD is unavailable', async () => {

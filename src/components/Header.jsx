@@ -2,6 +2,7 @@ import { ShieldIcon, SearchIcon, ListIcon, CompareIcon, CoffeeIcon, CommandIcon 
 import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
 import ThreatTicker from './ThreatTicker'
+import { withBase } from '../seo/config'
 
 // Rendered only below md, where the Explore menu is hidden. On desktop the
 // Explore menu is the single entry point for these views.
@@ -19,8 +20,8 @@ export default function Header({ view, onNavigate, onSearchCve, theme, onToggleT
       <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
 
         {/* Brand */}
-        <button
-          onClick={() => onNavigate?.('home')}
+        <a
+          href={withBase('/')}
           className="flex items-center gap-2.5 select-none group"
           aria-label="CVEon home"
         >
@@ -37,17 +38,18 @@ export default function Header({ view, onNavigate, onSearchCve, theme, onToggleT
           <span className="hidden sm:inline text-[10px] font-mono text-gray-400">
             v4.0
           </span>
-        </button>
+        </a>
 
         {/* Nav — mobile only: the Explore menu is hidden below md */}
         <nav className="flex items-center gap-1 md:hidden">
           {NAV.map(item => {
             const NavIcon = item.icon
             const active = view === item.view
+            const href = item.view === 'home' ? '/' : `/${item.view}/`
             return (
-              <button
+              <a
                 key={item.key}
-                onClick={() => onNavigate?.(item.view)}
+                href={withBase(href)}
                 aria-label={item.label}
                 className={`flex items-center gap-1.5 px-3 h-8 rounded-md text-[13px]
                             transition-colors duration-150 ${
@@ -58,7 +60,7 @@ export default function Header({ view, onNavigate, onSearchCve, theme, onToggleT
               >
                 <NavIcon size={13} />
                 <span className="hidden sm:inline">{item.label}</span>
-              </button>
+              </a>
             )
           })}
         </nav>

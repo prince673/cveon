@@ -47,3 +47,8 @@ docker-compose.override.yml
 # Local verification screenshots / browser tooling
 shots/
 .playwright-mcp/
+
+# Build-time SEO cache and SSR bundle
+.cache/
+dist-ssr/
+.freepi/
