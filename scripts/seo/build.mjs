@@ -15,9 +15,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..', '..')
 
-const SITE_URL = String(
-  process.env.SITE_URL || process.env.VITE_SITE_URL || 'https://prince673.github.io/cveon'
-).replace(/\/+$/, '')
+function resolveSiteUrl() {
+  const explicit = process.env.SITE_URL || process.env.VITE_SITE_URL
+  if (explicit) return String(explicit).replace(/\/+$/, '')
+  // Vercel provides the public domain of the project; use it automatically so
+  // asset URLs (base '/') and canonical URLs point at the Vercel site.
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+  if (vercelHost) return `https://${String(vercelHost).replace(/^https?:\/\//, '').replace(/\/+$/, '')}`
+  return 'https://prince673.github.io/cveon'
+}
+const SITE_URL = resolveSiteUrl()
 // Make Vite, the Vite config and the shared SEO modules agree on the URL/base.
 process.env.SITE_URL = SITE_URL
 process.env.VITE_SITE_URL = SITE_URL

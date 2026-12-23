@@ -10,10 +10,16 @@ import {
 
 // Deployment base path is derived from SITE_URL so canonical URLs and asset
 // URLs always agree: https://prince673.github.io/cveon → base '/cveon/',
-// a custom domain → base '/'.
-const SITE_URL = String(
-  process.env.VITE_SITE_URL || process.env.SITE_URL || 'https://prince673.github.io/cveon'
-).replace(/\/+$/, '')
+// a custom domain or Vercel → base '/'.
+function resolveSiteUrl() {
+  const explicit = process.env.VITE_SITE_URL || process.env.SITE_URL
+  if (explicit) return String(explicit).replace(/\/+$/, '')
+  // On Vercel, derive the public URL automatically when SITE_URL is not set.
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+  if (vercelHost) return `https://${String(vercelHost).replace(/^https?:\/\//, '').replace(/\/+$/, '')}`
+  return 'https://prince673.github.io/cveon'
+}
+const SITE_URL = resolveSiteUrl()
 
 // Make SITE_URL available to the client/SSR bundles under the VITE_ prefix
 // even when only SITE_URL is set (e.g. SITE_URL=http://localhost:5173 npm run dev).

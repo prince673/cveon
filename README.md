@@ -56,6 +56,8 @@ Runs a single nginx container serving the built bundle at `http://localhost:80`.
 ### Continuous Deployment
 `.github/workflows/deploy.yml` builds the pre-rendered site and publishes it to GitHub Pages on `main`, and runs daily to refresh the CVE snapshot. It validates the generated SEO before deploying.
 
+**Vercel:** `vercel.json` sets the build command (`npm run build`) and output (`dist`). The public URL is auto-detected from Vercel's environment (`VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL`), so assets use base `/` and canonicals/sitemaps point at the Vercel domain. Set `SITE_URL=https://your-domain` to override (e.g. a custom domain).
+
 ## Project Structure
 
 ```

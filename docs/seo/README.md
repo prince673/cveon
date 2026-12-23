@@ -96,7 +96,7 @@ JSON-LD parse + `ItemList` counts, OG files exist, **0 broken internal links**,
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `SITE_URL` | `https://prince673.github.io/cveon` | Absolute origin + base path for canonical URLs, sitemaps, OG URLs and Vite `base` |
+| `SITE_URL` | `https://prince673.github.io/cveon` | Absolute origin + base path for canonical URLs, sitemaps, OG URLs and Vite `base`. On Vercel it is auto-detected from `VERCEL_PROJECT_PRODUCTION_URL`/`VERCEL_URL` (base `/`); GitHub Actions sets it from `configure-pages` |
 | `SEO_REFRESH` | – | `1` = rebuild snapshot from cached raw feeds and rebuild |
 | `SEO_FORCE_RAW` | – | With `npm run data:seo`: force re-download raw feeds |
 | `SEO_ALLOW_DEGRADED` | – | `1` = allow a snapshot that fails coverage thresholds |
